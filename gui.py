@@ -17,72 +17,22 @@ from crypto import (
     ALGO_NAMES,
 )
 
-from updater import UpdateChecker, CURRENT_VERSION
-
 APP_NAME = "simpleEnc"
 
 # Мови та переклади
 LANGUAGES = {
-    "uk": "Українська",
     "en": "English",
+    "uk": "Українська",
 }
 
 THEMES = {
-    "uk_dark": "Темна",
-    "uk_light": "Світла",
     "en_dark": "Dark",
     "en_light": "Light",
+    "uk_dark": "Темна",
+    "uk_light": "Світла",
 }
 
 STRINGS = {
-    "uk": {
-        "app_tagline": "Шифруй файли безпечно і просто",
-        "mode_encrypt": "🔒 Зашифрувати",
-        "mode_decrypt": "🔓 Дешифрувати",
-        "label_input_file": "Обрати файл:",
-        "label_output_file": "Куди зберегти результат:",
-        "placeholder_input": "Шлях до файлу…",
-        "placeholder_output": "Шлях для результату…",
-        "btn_browse": "Огляд…",
-        "label_algorithm": "Алгоритм шифрування:",
-        "label_password": "Пароль (опціонально):",
-        "placeholder_password": "Залиште порожнім — ключ буде в файлі",
-        "btn_show_pwd": "👁️ Показати",
-        "btn_hide_pwd": "🙈 Приховати",
-        "info_key": "ℹ️ Ключ AES-256 генерується випадково. Якщо вказати пароль — ключ зашифрується ним і файл не розшифрується без паролю. Без паролю ключ шивається у файл відкрито.",
-        "btn_action_encrypt": "🔐 Зашифрувати файл",
-        "btn_action_decrypt": "🔓 Дешифрувати файл",
-        "status_ready": "Готово до роботи",
-        "status_working": "Виконується…",
-        "footer": "simpleEnc — локальне шифрування файлів. Ключ вшивається у зашифрований файл.",
-        "warn_no_input": "Оберіть вихідний файл",
-        "error_no_input_file": "Вихідний файл не знайдено",
-        "warn_no_output": "Оберіть файл для результату",
-        "warn_no_password": "Введіть пароль",
-        "settings_title": "Налаштування",
-        "settings_language": "Мова:",
-        "settings_theme": "Тема:",
-        "settings_apply": "Застосувати",
-        "settings_close": "Закрити",
-        "settings_check_update": "Перевірити оновлення",
-        "update_title": "Оновлення",
-        "update_available": "Доступна версія {version}.",
-        "update_notes": "Примітки: {notes}",
-        "update_install": "Завантажити та встановити",
-        "update_later": "Пізніше",
-        "update_no_update": "У вас остання версія {version}.",
-        "update_connect_error": "Не вдалося з'єднатися з сервером оновлень.",
-        "update_downloading": "Завантаження оновлення…",
-        "update_complete": "Оновлення встановлено. Перезапустіть програму.",
-        "update_error": "Помилка оновлення: {error}",
-        "msg_encrypted": "Файл зашифровано ({algo}). Ключ вшито у файл.",
-        "msg_encrypted_pwd": "Файл зашифровано ({algo}). Ключ захищено паролем.",
-        "msg_decrypted": "Файл дешифровано ({algo}).",
-        "msg_decrypted_with_name": "Файл дешифровано ({algo}). Відновлено ім'я: {name}.",
-        "dlg_success_title": "simpleEnc — Готово",
-        "dlg_error_title": "simpleEnc — Помилка",
-        "version": "0.0.1",
-    },
     "en": {
         "app_tagline": "Encrypt files securely and easily",
         "mode_encrypt": "🔒 Encrypt",
@@ -107,6 +57,7 @@ STRINGS = {
         "error_no_input_file": "Input file not found",
         "warn_no_output": "Select output file",
         "warn_no_password": "Enter password",
+        "error_decrypt": "Error: {}",
         "settings_title": "Settings",
         "settings_language": "Language:",
         "settings_theme": "Theme:",
@@ -122,13 +73,62 @@ STRINGS = {
         "update_connect_error": "Could not connect to update server.",
         "update_downloading": "Downloading update…",
         "update_complete": "Update installed. Restart the program.",
-        "update_error": "Update error: {error}",
+        "update_error": "Update error: {}",
         "msg_encrypted": "File encrypted ({algo}). Key embedded in file.",
         "msg_encrypted_pwd": "File encrypted ({algo}). Key protected by password.",
         "msg_decrypted": "File decrypted ({algo}).",
         "msg_decrypted_with_name": "File decrypted ({algo}). Original name restored: {name}.",
         "dlg_success_title": "simpleEnc — Done",
         "dlg_error_title": "simpleEnc — Error",
+        "version": "0.0.1",
+    },
+    "uk": {
+        "app_tagline": "Шифруй файли безпечно і просто",
+        "mode_encrypt": "🔒 Зашифрувати",
+        "mode_decrypt": "🔓 Дешифрувати",
+        "label_input_file": "Обрати файл:",
+        "label_output_file": "Куди зберегти результат:",
+        "placeholder_input": "Шлях до файлу…",
+        "placeholder_output": "Шлях для результату…",
+        "btn_browse": "Огляд…",
+        "label_algorithm": "Алгоритм шифрування:",
+        "label_password": "Пароль (опціонально):",
+        "placeholder_password": "Залиште порожнім — ключ буде в файлі",
+        "btn_show_pwd": "👁️ Показати",
+        "btn_hide_pwd": "🙈 Приховати",
+        "info_key": "ℹ️ Ключ AES-256 генерується випадково. Якщо вказати пароль — ключ зашифрується ним і файл не розшифрується без паролю. Без паролю ключ шивається у файл відкрито.",
+        "btn_action_encrypt": "🔐 Зашифрувати файл",
+        "btn_action_decrypt": "🔓 Дешифрувати файл",
+        "status_ready": "Готово до роботи",
+        "status_working": "Виконується…",
+        "footer": "simpleEnc — локальне шифрування файлів. Ключ вшивається у зашифрований файл.",
+        "warn_no_input": "Оберіть вихідний файл",
+        "error_no_input_file": "Вихідний файл не знайдено",
+        "warn_no_output": "Оберіть файл для результату",
+        "warn_no_password": "Введіть пароль",
+        "error_decrypt": "Помилка: {}",
+        "settings_title": "Налаштування",
+        "settings_language": "Мова:",
+        "settings_theme": "Тема:",
+        "settings_apply": "Застосувати",
+        "settings_close": "Закрити",
+        "settings_check_update": "Перевірити оновлення",
+        "update_title": "Оновлення",
+        "update_available": "Доступна версія {version}.",
+        "update_notes": "Примітки: {notes}",
+        "update_install": "Завантажити та встановити",
+        "update_later": "Пізніше",
+        "update_no_update": "У вас остання версія {version}.",
+        "update_connect_error": "Не вдалося з'єднатися з сервером оновлень.",
+        "update_downloading": "Завантаження оновлення…",
+        "update_complete": "Оновлення встановлено. Перезапустіть програму.",
+        "update_error": "Помилка оновлення: {}",
+        "msg_encrypted": "Файл зашифровано ({algo}). Ключ вшито у файл.",
+        "msg_encrypted_pwd": "Файл зашифровано ({algo}). Ключ захищено паролем.",
+        "msg_decrypted": "Файл дешифровано ({algo}).",
+        "msg_decrypted_with_name": "Файл дешифровано ({algo}). Відновлено ім'я: {name}.",
+        "dlg_success_title": "simpleEnc — Готово",
+        "dlg_error_title": "simpleEnc — Помилка",
         "version": "0.0.1",
     },
 }
@@ -138,7 +138,7 @@ SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settin
 
 def load_settings() -> dict:
     """Завантажує налаштування з файлу або повертає значення за замовчуванням."""
-    defaults = {"lang": "uk", "theme": "dark"}
+    defaults = {"lang": "en", "theme": "dark"}  # Англійська за замовчуванням
     if os.path.isfile(SETTINGS_FILE):
         try:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
@@ -164,7 +164,7 @@ class SimpleEncApp(ctk.CTk):
 
         # Завантаження налаштувань
         self.settings = load_settings()
-        self.lang = self.settings.get("lang", "uk")
+        self.lang = self.settings.get("lang", "en")
         self.theme = self.settings.get("theme", "dark")
 
         # Застосування теми
@@ -172,15 +172,13 @@ class SimpleEncApp(ctk.CTk):
         ctk.set_default_color_theme("blue")
 
         # Оновлення
+        from updater import UpdateChecker
         self.updater = UpdateChecker(self)
 
         self.title(APP_NAME)
         self.geometry("820x620")
         self.minsize(760, 560)
         self._apply_window_colors()
-
-        # Автоматична перевірка оновлень при запуску (з затримкою, щоб GUI встановився)
-        self.after(2000, lambda: self.updater.check_now(silent=True))
 
         # Режим роботи
         self.mode = tk.StringVar(value="encrypt")
@@ -196,6 +194,9 @@ class SimpleEncApp(ctk.CTk):
         self.password = tk.StringVar(value="")
 
         self._build_ui()
+
+        # Автоматична перевірка оновлень при запуску (з затримкою, щоб GUI встановився)
+        self.after(2000, lambda: self.updater.check_now(silent=True))
 
     # ------------------------------------------------------------------ UI
 
@@ -585,7 +586,7 @@ class SimpleEncApp(ctk.CTk):
             height=36,
             corner_radius=8,
             command=settings_win.destroy,
-        ).pack(side="left", padx=(12, 0))
+        ).pack(side="left")
 
         ctk.CTkButton(
             btn_row,
@@ -653,42 +654,39 @@ class SimpleEncApp(ctk.CTk):
 
     def _choose_input(self):
         if self.mode.get() == "encrypt":
-            path = filedialog.askopenfilename(title=self._t("warn_no_input") if False else "Обрати файл для шифрування" if self.lang == "uk" else "Select file for encryption")
+            path = filedialog.askopenfilename(title="Select file for encryption" if self.lang == "en" else "Обрати файл для шифрування")
         else:
             path = filedialog.askopenfilename(
-                title="Обрати зашифрований файл" if self.lang == "uk" else "Select encrypted file",
-                filetypes=[("Зашифровані файли", "*.enc"), ("Усі файли", "*.*")] if self.lang == "uk" else [("Encrypted files", "*.enc"), ("All files", "*.*")],
+                title="Select encrypted file" if self.lang == "en" else "Обрати зашифрований файл",
+                filetypes=[("Encrypted files", "*.enc"), ("All files", "*.*")] if self.lang == "en" else [("Зашифровані файли", "*.enc"), ("Усі файли", "*.*")],
             )
         if path:
             self.input_path.set(path)
+            base, ext = os.path.splitext(path)
             if self.mode.get() == "encrypt":
                 suggested = base + ".enc"
             else:
                 # При дешифруванні спробуємо отримати оригінальне ім'я з заголовка
                 orig_name = get_orig_name(path)
                 if orig_name:
-                    # Залишаємо оригінальне розширення, додаючи суфіс _decrypted
                     base_name, ext = os.path.splitext(orig_name)
                     suggested = base_name + "_decrypted" + ext
                 else:
-                    base, ext = os.path.splitext(path)
-                    if ext.lower() == ".enc":
-                        base = base
                     suggested = base + "_decrypted"
             self.output_path.set(suggested)
 
     def _choose_output(self):
         if self.mode.get() == "encrypt":
             path = filedialog.asksaveasfilename(
-                title="Зберегти зашифрований файл як" if self.lang == "uk" else "Save encrypted file as",
+                title="Save encrypted file as" if self.lang == "en" else "Зберегти зашифрований файл як",
                 defaultextension=".enc",
-                filetypes=[("Зашифрований файл", "*.enc"), ("Усі файли", "*.*")] if self.lang == "uk" else [("Encrypted file", "*.enc"), ("All files", "*.*")],
+                filetypes=[("Encrypted file", "*.enc"), ("All files", "*.*")] if self.lang == "en" else [("Зашифрований файл", "*.enc"), ("Усі файли", "*.*")],
             )
         else:
             path = filedialog.asksaveasfilename(
-                title="Зберегти розшифрований файл як" if self.lang == "uk" else "Save decrypted file as",
+                title="Save decrypted file as" if self.lang == "en" else "Зберегти розшифрований файл як",
                 defaultextension="",
-                filetypes=[("Усі файли", "*.*")],
+                filetypes=[("All files", "*.*")],
             )
         if path:
             self.output_path.set(path)
@@ -749,7 +747,7 @@ class SimpleEncApp(ctk.CTk):
 
     def _on_error(self, err: str):
         self.progress.set(0)
-        self.status_label.configure(text="Помилка: " + err, text_color="#f87171")
+        self.status_label.configure(text=self._t("error_decrypt").format(err), text_color="#f87171")
         self._set_ui_enabled(True)
         messagebox.showerror(self._t("dlg_error_title"), err)
 

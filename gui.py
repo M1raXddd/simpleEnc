@@ -1058,11 +1058,12 @@ class SimpleEncApp(ctk.CTk):
                 self._add_to_recent(f)
                 break
 
-    # ------------------------------------------------------------------ дії
-
+    def _on_closing(self):
         """Запитати користувача підтвердження перед закриттям вікна."""
         if messagebox.askyesno(
             "simpleEnc",
             self._t("confirm_exit"),
         ):
             self.destroy()
+
+    # ------------------------------------------------------------------ дії

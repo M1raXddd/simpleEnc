@@ -1,6 +1,6 @@
 {
     "version": "0.0.3",
     "url": "https://github.com/M1raXddd/simpleEnc/releases/download/v0.0.3/simpleEnc.exe",
-    "sha256": "a3ae59b5a8cc9649a7e6ecfded552fc2c28f5b38fc754fbaa2d46c43956b6dde",
+    "sha256": "834e238c2d03d6482884c703057786e0bbc15db0358efa106e6f862556b96b8a",
     "notes": "simpleEnc v0.0.3 — Додано CLI (cli.py), покращення безпеки (шифрування імені файла, безповоротне видалення оригіналу), UX покращення (drag-and-drop, пакетне шифрування, останні файли, клавіатурні скорочення), версія 0.0.3"
 }

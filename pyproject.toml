@@ -1,0 +1,42 @@
+[build-system]
+requires = [
+    "setuptools>=64",
+    "wheel",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simpleenc"
+version = "0.0.2"
+description = "simpleEnc — шифрування файлів AES-256 для iOS"
+requires-python = ">=3.9"
+authors = [
+    { name = "simpleEnc", email = "noreply@simpleenc.local" },
+]
+dependencies = [
+    "cryptography>=42.0.0",
+    "toga>=0.4.0",
+]
+
+[project.scripts]
+simpleenc = "simpleenc.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.briefcase]
+project_name = "simpleEnc"
+bundle = "com.simpleenc"
+icon = "simpleenc/resources/simpleenc.icns"  # потрібно створити на macOS
+
+[tool.briefcase.app.simpleenc]
+formal_name = "simpleEnc"
+sources = ["src/simpleenc"]
+
+[tool.briefcase.app.simpleenc.ios]
+# iOS-специфічні налаштування
+app_name = "simpleEnc"
+bundle = "com.simpleenc.simpleenc"
+# Параметри Xcode projektu
+# deployment_target = "15.0"  # мінімальна версія iOS
+# devices = ["iphone", "ipad"]  # які пристрої підтримувати

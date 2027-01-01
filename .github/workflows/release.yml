@@ -1,0 +1,73 @@
+name: Build and Release simpleEnc
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. v0.0.3)'
+        required: true
+        default: 'v0.0.3'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build with PyInstaller
+        run: |
+          pyinstaller simpleEnc.spec --noconfirm --clean
+
+      - name: Compute SHA-256 hash
+        id: hash
+        run: |
+          $hash = (Get-FileHash -Path "dist/simpleEnc.exe" -Algorithm SHA256).Hash
+          Write-Host "SHA-256: $hash"
+          echo "hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: Save hash file
+        run: |
+          Copy-Item "dist/.simpleEnc.hash" "dist/simpleEnc.hash.txt"
+
+      - name: Create Release
+        id: create_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "simpleEnc ${{ github.ref_name }}"
+          draft: false
+          prerelease: false
+          files: |
+            dist/simpleEnc.exe
+            dist/simpleEnc.hash.txt
+          generate_release_notes: true
+
+      - name: Update update_manifest.json
+        run: |
+          $manifest = @{
+            version = "${{ github.ref_name }}"
+            url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/simpleEnc.exe"
+            sha256 = "${{ steps.hash.outputs.hash }}"
+            notes = "simpleEnc ${{ github.ref_name }} — Automated release"
+          } | ConvertTo-Json -Depth 3
+          Set-Content -Path "update_manifest.json" -Value $manifest -Encoding UTF8
+
+      - name: Commit updated manifest
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: update manifest for ${{ github.ref_name }}"
+          file_pattern: update_manifest.json

@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "simpleenc"
-version = "0.0.2"
+version = "0.0.3"
 description = "simpleEnc — шифрування файлів AES-256 для iOS"
 requires-python = ">=3.9"
 authors = [

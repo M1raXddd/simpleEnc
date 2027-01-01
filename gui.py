@@ -4,7 +4,13 @@ import json
 import os
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, simpledialog
+
+try:
+    from tkinterdnd2 import DND_FILES, TkinterDnD
+    HAS_DND = True
+except Exception:
+    HAS_DND = False
 
 import customtkinter as ctk
 
@@ -45,6 +51,21 @@ STRINGS = {
         "label_algorithm": "Encryption algorithm:",
         "label_password": "Password (optional):",
         "placeholder_password": "Leave empty — key will be in file",
+        "shred_original": "Securely delete original file after encryption",
+        "btn_batch_files": "📁 Select Multiple Files",
+        "label_batch_mode": "Batch mode:",
+        "chk_batch_mode": "Encrypt multiple files at once",
+        "btn_clear_recent": "Clear recent",
+        "label_recent": "Recent files:",
+        "warn_reencrypt": "This file already has .enc extension. Encrypting again will wrap it in another layer. Continue?",
+        "warn_reencrypt_title": "Re-encryption warning",
+        "status_batch": "Processing {current} of {total}: {name}",
+        "msg_batch_done": "Batch complete: {done} of {total} files processed.",
+        "err_no_recent": "No recent files.",
+        "shortcut_ctrl_o": "Ctrl+O — Select input file",
+        "shortcut_ctrl_s": "Ctrl+S — Select output file",
+        "shortcut_enter": "Enter — Start action",
+        "shortcut_esc": "Esc — Cancel",
         "btn_show_pwd": "👁️ Show",
         "btn_hide_pwd": "🙈 Hide",
         "info_key": "ℹ️ AES-256 key is generated randomly. If you specify a password — the key is encrypted with it and the file cannot be decrypted without the password. Without a password the key is written into the file openly.",
@@ -80,7 +101,8 @@ STRINGS = {
         "msg_decrypted_with_name": "File decrypted ({algo}). Original name restored: {name}.",
         "dlg_success_title": "simpleEnc — Done",
         "dlg_error_title": "simpleEnc — Error",
-        "version": "0.0.1",
+        "version": "0.0.3",
+        "confirm_exit": "Are you sure you want to exit the application?",
     },
     "uk": {
         "app_tagline": "Шифруй файли безпечно і просто",
@@ -94,6 +116,21 @@ STRINGS = {
         "label_algorithm": "Алгоритм шифрування:",
         "label_password": "Пароль (опціонально):",
         "placeholder_password": "Залиште порожнім — ключ буде в файлі",
+        "shred_original": "Безповоротно видалити оригінальний файл після шифрування",
+        "btn_batch_files": "📁 Обрати декілька файлів",
+        "label_batch_mode": "Пакетний режим:",
+        "chk_batch_mode": "Зашифрувати декілька файлів одночасно",
+        "btn_clear_recent": "Очистити останні",
+        "label_recent": "Останні файли:",
+        "warn_reencrypt": "Цей файл вже має розширення .enc. Повторне шифрування створить ще один шар. Продовжити?",
+        "warn_reencrypt_title": "Попередження про повторне шифрування",
+        "status_batch": "Обробка {current} з {total}: {name}",
+        "msg_batch_done": "Пакетне шифрування завершено: {done} з {total} файлів оброблено.",
+        "err_no_recent": "Немає останніх файлів.",
+        "shortcut_ctrl_o": "Ctrl+O — Обрати вихідний файл",
+        "shortcut_ctrl_s": "Ctrl+S — Обрати вихідний файл",
+        "shortcut_enter": "Enter — Почати дію",
+        "shortcut_esc": "Esc — Скасувати",
         "btn_show_pwd": "👁️ Показати",
         "btn_hide_pwd": "🙈 Приховати",
         "info_key": "ℹ️ Ключ AES-256 генерується випадково. Якщо вказати пароль — ключ зашифрується ним і файл не розшифрується без паролю. Без паролю ключ шивається у файл відкрито.",
@@ -129,7 +166,8 @@ STRINGS = {
         "msg_decrypted_with_name": "Файл дешифровано ({algo}). Відновлено ім'я: {name}.",
         "dlg_success_title": "simpleEnc — Готово",
         "dlg_error_title": "simpleEnc — Помилка",
-        "version": "0.0.1",
+        "version": "0.0.3",
+        "confirm_exit": "Дійсно хочете закрити програму?",
     },
 }
 
@@ -180,6 +218,9 @@ class SimpleEncApp(ctk.CTk):
         self.minsize(760, 560)
         self._apply_window_colors()
 
+        # Підтвердження при закритті вікна
+        self.protocol("WM_DELETE_WINDOW", self._on_closing)
+
         # Режим роботи
         self.mode = tk.StringVar(value="encrypt")
 
@@ -193,7 +234,20 @@ class SimpleEncApp(ctk.CTk):
         # Пароль (опціонально)
         self.password = tk.StringVar(value="")
 
+        # Пакетний режим
+        self.batch_mode = tk.BooleanVar(value=False)
+
+        # Останні файли (завантажуємо з налаштувань)
+        self.recent_files = self.settings.get("recent_files", [])
+        self.max_recent = 5
+
         self._build_ui()
+
+        # Клавіатурні скорочення
+        self.bind_all("<Control-o>", lambda e: self._choose_input())
+        self.bind_all("<Control-s>", lambda e: self._choose_output())
+        self.bind_all("<Return>", lambda e: self._start_action())
+        self.bind_all("<Escape>", lambda e: self._on_closing())
 
         # Автоматична перевірка оновлень при запуску (з затримкою, щоб GUI встановився)
         self.after(2000, lambda: self.updater.check_now(silent=True))
@@ -326,6 +380,31 @@ class SimpleEncApp(ctk.CTk):
         )
         self.btn_browse_input.pack(side="left")
 
+        # ---------- Пакетний режим ----------
+        batch_row = ctk.CTkFrame(inner, fg_color="transparent")
+        batch_row.pack(fill="x", pady=(0, 16))
+
+        self.chk_batch = ctk.CTkCheckBox(
+            batch_row,
+            text=self._t("chk_batch_mode"),
+            variable=self.batch_mode,
+            font=ctk.CTkFont(size=12),
+            text_color="#cbd5e1",
+            command=self._toggle_batch_mode,
+        )
+        self.chk_batch.pack(side="left")
+
+        self.btn_batch_files = ctk.CTkButton(
+            batch_row,
+            text=self._t("btn_batch_files"),
+            width=150,
+            height=46,
+            corner_radius=10,
+            command=self._choose_multiple_input,
+            font=ctk.CTkFont(size=12, weight="bold"),
+        )
+        self.btn_batch_files.pack(side="right")
+
         # Вихідний файл
         self.lbl_output_file = ctk.CTkLabel(
             inner,
@@ -416,6 +495,45 @@ class SimpleEncApp(ctk.CTk):
         )
         self.btn_show_pwd.pack(side="left")
 
+        # Безповоротне видалення оригіналу
+        self.shred_original = tk.BooleanVar(value=False)
+        self.chk_shred = ctk.CTkCheckBox(
+            inner,
+            text=self._t("shred_original"),
+            variable=self.shred_original,
+            font=ctk.CTkFont(size=12),
+            text_color="#94a3b8",
+        )
+        self.chk_shred.pack(anchor="w", pady=(0, 22))
+
+        # ---------- Останні файли ----------
+        recent_frame = ctk.CTkFrame(inner, fg_color="transparent")
+        recent_frame.pack(fill="x", pady=(0, 22))
+
+        recent_label_row = ctk.CTkFrame(recent_frame, fg_color="transparent")
+        recent_label_row.pack(fill="x", pady=(0, 4))
+
+        ctk.CTkLabel(
+            recent_label_row,
+            text=self._t("label_recent"),
+            font=ctk.CTkFont(size=12, weight="bold"),
+            text_color="#94a3b8",
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            recent_label_row,
+            text=self._t("btn_clear_recent"),
+            width=80,
+            height=24,
+            corner_radius=6,
+            command=self._clear_recent,
+            font=ctk.CTkFont(size=11),
+        ).pack(side="right")
+
+        self.recent_container = ctk.CTkFrame(recent_frame, fg_color="transparent")
+        self.recent_container.pack(fill="x")
+        self._refresh_recent_ui()
+
         # ---------- Інформація про ключ ----------
         self.lbl_info_key = ctk.CTkLabel(
             inner,
@@ -474,6 +592,11 @@ class SimpleEncApp(ctk.CTk):
         self.version_label.pack(side="right", anchor="e")
 
         self._toggle_mode()
+
+        # Drag-and-drop (якщо доступно tkinterdnd2)
+        if HAS_DND:
+            self.drop_target_register(DND_FILES)
+            self.dnd_bind("<<Drop>>", self._on_drop)
 
     # ------------------------------------------------------------------ налаштування
 
@@ -621,6 +744,9 @@ class SimpleEncApp(ctk.CTk):
         )
         self.status_label.configure(text=self._t("status_ready"))
         self.version_label.configure(text=self._t("version"))
+        self.chk_batch.configure(text=self._t("chk_batch_mode"))
+        self.btn_batch_files.configure(text=self._t("btn_batch_files"))
+        self._refresh_recent_ui()
 
     # ------------------------------------------------------------------ дії
 
@@ -653,6 +779,9 @@ class SimpleEncApp(ctk.CTk):
                 break
 
     def _choose_input(self):
+        if self.batch_mode.get():
+            self._choose_multiple_input()
+            return
         if self.mode.get() == "encrypt":
             path = filedialog.askopenfilename(title="Select file for encryption" if self.lang == "en" else "Обрати файл для шифрування")
         else:
@@ -661,7 +790,9 @@ class SimpleEncApp(ctk.CTk):
                 filetypes=[("Encrypted files", "*.enc"), ("All files", "*.*")] if self.lang == "en" else [("Зашифровані файли", "*.enc"), ("Усі файли", "*.*")],
             )
         if path:
+            self._check_reencrypt(path)
             self.input_path.set(path)
+            self._add_to_recent(path)
             base, ext = os.path.splitext(path)
             if self.mode.get() == "encrypt":
                 suggested = base + ".enc"
@@ -699,6 +830,20 @@ class SimpleEncApp(ctk.CTk):
         if not inp:
             messagebox.showwarning(self._t("dlg_error_title"), self._t("warn_no_input"))
             return
+
+        if self.batch_mode.get():
+            # Пакетний режим: список файлів, розділених "; "
+            paths = [p.strip() for p in inp.split(";") if p.strip()]
+            if not paths:
+                messagebox.showerror(self._t("dlg_error_title"), self._t("error_no_input_file"))
+                return
+            for p in paths:
+                if not os.path.isfile(p):
+                    messagebox.showerror(self._t("dlg_error_title"), f"File not found: {p}")
+                    return
+            self._start_batch_action(paths, pwd, out)
+            return
+
         if not os.path.isfile(inp):
             messagebox.showerror(self._t("dlg_error_title"), self._t("error_no_input_file"))
             return
@@ -719,10 +864,55 @@ class SimpleEncApp(ctk.CTk):
         )
         thread.start()
 
+    def _start_batch_action(self, paths, pwd, out_dir):
+        self.batch_total = len(paths)
+        self.batch_done = 0
+        self.batch_errors = []
+        self._set_ui_enabled(False)
+        self.progress.set(0)
+        thread = threading.Thread(
+            target=self._run_batch,
+            args=(paths, pwd, out_dir),
+            daemon=True,
+        )
+        thread.start()
+
+    def _run_batch(self, paths, pwd, out_dir):
+        try:
+            algo = ALGO_AES256_GCM
+            for i, inp in enumerate(paths, 1):
+                base, ext = os.path.splitext(inp)
+                out = base + ".enc"
+                name = os.path.basename(inp)
+                self.after(0, lambda i=i, total=self.batch_total, name=name: self.status_label.configure(
+                    text=self._t("status_batch").format(current=i, total=total, name=name),
+                    text_color="#94a3b8",
+                ))
+                try:
+                    encrypt_file(inp, out, pwd if pwd else None, algo, shred_original=self.shred_original.get())
+                    self.batch_done += 1
+                except Exception as exc:
+                    self.batch_errors.append((name, str(exc)))
+                self.after(0, lambda i=i, total=self.batch_total: self.progress.set(i / total))
+            self.after(0, self._on_batch_finished)
+        except Exception as exc:
+            self.after(0, lambda: self._on_error(str(exc)))
+
+    def _on_batch_finished(self):
+        self._set_ui_enabled(True)
+        self.progress.set(1)
+        msg = self._t("msg_batch_done").format(done=self.batch_done, total=self.batch_total)
+        self.status_label.configure(text=msg, text_color="#34d399")
+        if self.batch_errors:
+            err_text = "\n".join(f"{n}: {e}" for n, e in self.batch_errors)
+            messagebox.showerror(self._t("dlg_error_title"), msg + "\n\nErrors:\n" + err_text)
+        else:
+            messagebox.showinfo(self._t("dlg_success_title"), msg)
+
     def _run_crypto(self, inp, out, pwd, algo, mode):
         try:
             if mode == "encrypt":
-                encrypt_file(inp, out, pwd, algo)
+                encrypt_file(inp, out, pwd, algo, shred_original=self.shred_original.get())
                 algo_name = ALGO_NAMES[algo]
                 if pwd:
                     msg = self._t("msg_encrypted_pwd").format(algo=algo_name)
@@ -759,3 +949,120 @@ class SimpleEncApp(ctk.CTk):
         self.btn_show_pwd.configure(state=state)
         self.algo_menu.configure(state=state if self.mode.get() == "encrypt" else "disabled")
         self.btn_action.configure(state=state)
+        self.chk_batch.configure(state=state)
+        self.btn_batch_files.configure(state=state)
+
+    # ------------------------------------------------------------------ пакетний режим та останні файли
+
+    def _toggle_batch_mode(self):
+        if self.batch_mode.get():
+            self.btn_batch_files.configure(text=self._t("btn_batch_files"))
+            self.entry_input.configure(state="disabled")
+            self.btn_browse_input.configure(state="disabled")
+        else:
+            self.entry_input.configure(state="normal")
+            self.btn_browse_input.configure(state="normal")
+
+    def _choose_multiple_input(self):
+        paths = filedialog.askopenfilenames(
+            title="Select files for encryption" if self.lang == "en" else "Обрати файли для шифрування",
+            filetypes=[("All files", "*.*")],
+        )
+        if paths:
+            self.input_path.set("; ".join(paths))
+            for p in paths:
+                self._check_reencrypt(p)
+                self._add_to_recent(p)
+
+    def _add_to_recent(self, path: str):
+        if path in self.recent_files:
+            self.recent_files.remove(path)
+        self.recent_files.insert(0, path)
+        self.recent_files = self.recent_files[: self.max_recent]
+        self.settings["recent_files"] = self.recent_files
+        save_settings(self.settings)
+        self._refresh_recent_ui()
+
+    def _save_recent(self):
+        self.settings["recent_files"] = self.recent_files
+        save_settings(self.settings)
+
+    def _refresh_recent_ui(self):
+        for widget in self.recent_container.winfo_children():
+            widget.destroy()
+        if not self.recent_files:
+            ctk.CTkLabel(
+                self.recent_container,
+                text=self._t("err_no_recent"),
+                font=ctk.CTkFont(size=11),
+                text_color="#64748b",
+            ).pack(anchor="w")
+            return
+        for path in self.recent_files:
+            name = os.path.basename(path)
+            btn = ctk.CTkButton(
+                self.recent_container,
+                text=name,
+                width=200,
+                height=28,
+                corner_radius=6,
+                anchor="w",
+                fg_color="transparent",
+                hover_color=("#334155", "#e2e8f0"),
+                text_color="#94a3b8",
+                command=lambda p=path: self._on_recent_click(p),
+            )
+            btn.pack(fill="x", pady=1)
+
+    def _on_recent_click(self, path: str):
+        if os.path.isfile(path):
+            self.input_path.set(path)
+            self._add_to_recent(path)
+            if self.mode.get() == "encrypt":
+                self.output_path.set(path + ".enc")
+            else:
+                orig_name = get_orig_name(path)
+                if orig_name:
+                    base_name, ext = os.path.splitext(orig_name)
+                    self.output_path.set(base_name + "_decrypted" + ext)
+                else:
+                    self.output_path.set(path + "_decrypted")
+        else:
+            messagebox.showerror(self._t("dlg_error_title"), "File not found: " + path)
+            self.recent_files.remove(path)
+            self._save_recent()
+            self._refresh_recent_ui()
+
+    def _clear_recent(self):
+        self.recent_files = []
+        self._save_recent()
+        self._refresh_recent_ui()
+
+    def _check_reencrypt(self, path: str):
+        if self.mode.get() == "encrypt" and path.lower().endswith(".enc"):
+            if not messagebox.askyesno(
+                self._t("warn_reencrypt_title"),
+                self._t("warn_reencrypt"),
+            ):
+                raise Exception("Re-encryption cancelled by user")
+
+    # ------------------------------------------------------------------ перетягування файлів (drag-and-drop)
+
+    def _on_drop(self, event):
+        """Обробка перетягування файлів у вікно."""
+        files = self.tk.splitlist(event.data)
+        for f in files:
+            if os.path.isfile(f):
+                self._check_reencrypt(f)
+                self.input_path.set(f)
+                self._add_to_recent(f)
+                break
+
+    # ------------------------------------------------------------------ дії
+
+        """Запитати користувача підтвердження перед закриттям вікна."""
+        if messagebox.askyesno(
+            "simpleEnc",
+            self._t("confirm_exit"),
+        ):
+            self.destroy()

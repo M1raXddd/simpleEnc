@@ -30,7 +30,7 @@ except Exception:
     ctk = None
 
 APP_NAME = "simpleEnc"
-CURRENT_VERSION = "0.0.1"
+CURRENT_VERSION = "0.0.3"
 
 # URL маніфесту оновлень — розробник робить вказівку на свій сервер
 MANIFEST_URL = "https://example.com/simpleEnc/update_manifest.json"

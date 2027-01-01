@@ -44,6 +44,7 @@ KDF_ITERATIONS = 200_000
 
 FLAG_PASSWORD = 0x01
 FLAG_HAS_ORIG_NAME = 0x02
+FLAG_ENCRYPTED_ORIG_NAME = 0x04
 
 
 def derive_key_from_password(password: str, salt: bytes, iterations: int = KDF_ITERATIONS) -> bytes:
@@ -57,10 +58,21 @@ def derive_key_from_password(password: str, salt: bytes, iterations: int = KDF_I
     return kdf.derive(password.encode("utf-8"))
 
 
-def wrap_key(key: bytes, password: str) -> tuple[bytes, bytes, int]:
+def shred_file(path: str, passes: int = 1) -> None:
+    """Перезаписати файл випадковими даними та видалити (безповоротне видалення)."""
+    length = os.path.getsize(path)
+    with open(path, "r+b") as f:
+        for _ in range(passes):
+            f.seek(0)
+            f.write(os.urandom(length))
+            f.flush()
+            os.fsync(f.fileno())
+    os.remove(path)
+
+
+def wrap_key(key: bytes, password: str, iterations: int = KDF_ITERATIONS) -> tuple[bytes, bytes, int]:
     """Зашифрувати ключ паролем. Повертає (encrypted_key, salt, iterations)."""
     salt = os.urandom(32)
-    iterations = KDF_ITERATIONS
     wrapping_key = derive_key_from_password(password, salt, iterations)
     cipher = AESGCM(wrapping_key)
     nonce = os.urandom(NONCE_SIZE)
@@ -82,7 +94,8 @@ def unwrap_key(encrypted_blob: bytes, password: str, iterations: int) -> bytes:
 
 
 def encrypt_file(input_path: str, output_path: str, password: str | None = None,
-                 algorithm: int = ALGO_AES256_GCM) -> None:
+                 algorithm: int = ALGO_AES256_GCM, iterations: int = KDF_ITERATIONS,
+                 shred_original: bool = False) -> None:
     """Зашифрувати файл input_path у output_path.
 
     Якщо password вказано — ключ шифрується паролем перед записом у файл.
@@ -99,11 +112,14 @@ def encrypt_file(input_path: str, output_path: str, password: str | None = None,
 
     if password:
         flags |= FLAG_PASSWORD
-        key_blob, salt_for_header, iterations_for_header = wrap_key(key, password)
+        key_blob, salt_for_header, iterations_for_header = wrap_key(key, password, iterations)
 
     # Зберігаємо оригінальне ім'я файлу для відновлення розширення
     orig_name = os.path.basename(input_path).encode("utf-8")
     flags |= FLAG_HAS_ORIG_NAME
+    orig_name_nonce = os.urandom(NONCE_SIZE)
+    encrypted_orig_name = cipher.encrypt(orig_name_nonce, orig_name, None)
+    flags |= FLAG_ENCRYPTED_ORIG_NAME
 
     with open(input_path, "rb") as fin, open(output_path, "wb") as fout:
         # Заголовок файлу
@@ -116,8 +132,9 @@ def encrypt_file(input_path: str, output_path: str, password: str | None = None,
         fout.write(salt_for_header)
         fout.write(struct.pack("<I", len(key_blob)))
         fout.write(key_blob)
-        fout.write(struct.pack("<I", len(orig_name)))
-        fout.write(orig_name)
+        orig_name_block = orig_name_nonce + encrypted_orig_name
+        fout.write(struct.pack("<I", len(orig_name_block)))
+        fout.write(orig_name_block)
 
         chunk_index = 0
         while True:
@@ -131,6 +148,9 @@ def encrypt_file(input_path: str, output_path: str, password: str | None = None,
             fout.write(struct.pack("<I", len(encrypted)))
             fout.write(encrypted)
             chunk_index += 1
+
+    if shred_original:
+        shred_file(input_path)
 
 
 def decrypt_file(input_path: str, output_path: str, password: str | None = None) -> tuple[str, str | None]:
@@ -165,12 +185,10 @@ def decrypt_file(input_path: str, output_path: str, password: str | None = None)
         if len(key_blob) != key_blob_len:
             raise ValueError("Пошкоджений заголовок файлу: ключ не знайдено")
 
-        # Читаємо оригінальне ім'я файлу, якщо воно зберігане
+        orig_name_block = b""
         if flags & FLAG_HAS_ORIG_NAME:
-            orig_name_len = struct.unpack("<I", fin.read(4))[0]
-            orig_name_bytes = fin.read(orig_name_len)
-            if len(orig_name_bytes) == orig_name_len:
-                orig_name = orig_name_bytes.decode("utf-8")
+            orig_name_block_len = struct.unpack("<I", fin.read(4))[0]
+            orig_name_block = fin.read(orig_name_block_len)
 
         requires_password = bool(flags & FLAG_PASSWORD)
 
@@ -186,6 +204,17 @@ def decrypt_file(input_path: str, output_path: str, password: str | None = None)
 
         cipher = AESGCM(key)
         algo_name = ALGO_NAMES[algorithm]
+        if flags & FLAG_HAS_ORIG_NAME and len(orig_name_block) >= NONCE_SIZE:
+            nonce = orig_name_block[:NONCE_SIZE]
+            encrypted = orig_name_block[NONCE_SIZE:]
+            if flags & FLAG_ENCRYPTED_ORIG_NAME:
+                try:
+                    orig_name = cipher.decrypt(nonce, encrypted, None).decode("utf-8")
+                except (InvalidTag, ValueError):
+                    orig_name = None
+            else:
+                # Старі файли без шифрування імені (сумісність)
+                orig_name = encrypted.decode("utf-8", errors="replace")
 
         with open(output_path, "wb") as fout:
             while True:

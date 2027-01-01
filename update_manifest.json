@@ -1,6 +1,6 @@
 {
-    "version": "0.0.2",
-    "url": "https://M1raXddd.github.io/simpleEnc/releases/simpleEnc.exe",
-    "sha256": "ea2eb9fab54dbfaeddf5b15162eecb82242117d824feb9bb9791eb4186eec150",
-    "notes": "Оновлення інтерфейсу на англійську як мову за замовчуванням, виправлено перемикання мови, змінено версію на 0.0.2"
+    "version": "0.0.3",
+    "url": "https://github.com/M1raXddd/simpleEnc/releases/download/v0.0.3/simpleEnc.exe",
+    "sha256": "a3ae59b5a8cc9649a7e6ecfded552fc2c28f5b38fc754fbaa2d46c43956b6dde",
+    "notes": "simpleEnc v0.0.3 — Додано CLI (cli.py), покращення безпеки (шифрування імені файла, безповоротне видалення оригіналу), UX покращення (drag-and-drop, пакетне шифрування, останні файли, клавіатурні скорочення), версія 0.0.3"
 }

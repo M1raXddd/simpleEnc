@@ -121,7 +121,7 @@ class SimpleEncApp(toga.App):
 
         # Версія
         version_label = toga.Label(
-            "v0.0.2",
+            "v0.0.3",
             style=Pack(font_size=11, color="#475569", padding_top=10),
         )
 

@@ -83,15 +83,39 @@ def run():
     assert original_data == decrypted_data, "Large file mismatch"
     print("OK: великий файл (2 МБ) з паролем")
 
-    # Тест 6: пошкоджений файл
+    # Тест 6: пошкоджений файл (біти в зашифрованих даних, а не резервній сіль заголовка)
     with open(enc, "r+b") as f:
-        f.seek(20)
+        f.seek(200)
         f.write(b"\x00" * 16)
     try:
         decrypt_file(enc, dec, password="big-file-pass")
         print("FAIL: пошкоджений файл не виявлено")
     except ValueError as e:
         print(f"OK: пошкоджений файл виявлено — {e}")
+
+    # Тест 7: шифрування з кастомною кількістю ітерацій PBKDF2
+    make_test_file(orig, 64)
+    encrypt_file(orig, enc, password="custom-iter-pass", algorithm=algo, iterations=10_000)
+    algo_name, _ = decrypt_file(enc, dec, password="custom-iter-pass")
+    with open(orig, "rb") as f:
+        original_data = f.read()
+    with open(dec, "rb") as f:
+        decrypted_data = f.read()
+    assert original_data == decrypted_data, "Data mismatch (custom iterations)"
+    print("OK: кастомні ітерації PBKDF2 (10 000)")
+
+    # Тест 8: безповоротне видалення оригіналу після шифрування
+    make_test_file(orig, 32)
+    shred_target = os.path.join(tmp, "to_shred.bin")
+    with open(shred_target, "wb") as f:
+        f.write(b"sensitive data that must be destroyed")
+    encrypt_file(shred_target, enc, password="shred-pass", algorithm=algo, shred_original=True)
+    assert not os.path.exists(shred_target), "Оригінальний файл не видалено після шифрування"
+    algo_name, _ = decrypt_file(enc, dec, password="shred-pass")
+    with open(dec, "rb") as f:
+        decrypted_data = f.read()
+    assert decrypted_data == b"sensitive data that must be destroyed"
+    print("OK: безповоротне видалення оригінального файла")
 
     print("\nВсі тести пройдено успішно.")
 
